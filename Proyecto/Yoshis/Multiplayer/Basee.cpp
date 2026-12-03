@@ -11,8 +11,8 @@
 
 	///////////////////////////PROGRAMA SERVIDOR////////////////////////////////////////////
 	Comunicacion UDP
-		Direccion Servidor 192.168.10.1
-		Direccion Cliente 192.168.10.2-n
+		Direccion Servidor 192.168.10.1 192.168.100.51
+		Direccion Cliente 192.168.10.2-n 192.168.100.n
 
 	Creado por:
 	Guadalupe Isabela De la Fuente Flores (Iluminacion y Carga de Modelos)
@@ -692,9 +692,9 @@ int main()
 				brazo[0], brazo[0] * 3.0f,
 				mano[0], gorras
 			);
-			dibujarYoshi(
+			dibujarHuesitos(
 				modelLoc, lightingShader,
-				partes, baseJugador2,
+				huesitos, baseJugador2,
 				brazo[1], 0.0f,
 				brazo[1], brazo[1] * 3.0f,
 				mano[1], gorras
