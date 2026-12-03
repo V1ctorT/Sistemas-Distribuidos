@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Multiplayer/Multiplayer.vcxproj" />
+  <Project Path="Multiplayer/Multiplayer.vcxproj" Id="562b76ec-6683-4e33-b629-a2e56d7c54a7" />
 </Solution>

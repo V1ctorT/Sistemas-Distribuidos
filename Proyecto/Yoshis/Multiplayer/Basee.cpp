@@ -499,49 +499,23 @@ int main()
 		GLfloat tiempoActual = glfwGetTime();
 		if (tiempoActual - tiempoAnterior >= intervalo)
 		{
-			deltaTime = tiempoActual - lastFrame;
-			lastFrame = tiempoAnterior;
+			deltaTime = tiempoActual - tiempoAnterior;
 			tiempoAnterior = tiempoActual;
 
 			// Check if any events have been activiated and call corresponding response functions
 			glfwPollEvents();
 			DoMovement();
 			ambientacion();
-			//0 yoshi, 1 tercera persona
-			//3 pelota 2 huesitos lanzador 
-			switch (modoC)
-			{
-			case 0://Primera Persona
-				camera.PrimeraPersona(posicionJugador1);
-				break;
-			case 1://Yoshi tercera persona
-				camera.UpdatePivote(posicionJugador1, 5.0f, 1.5f);
-				break;
-			case 2: //Pelota
-				camera.UpdatePivote(pelotaPosicion, 5.0f, 1.5f);
-				break;
-			case 3: //Huesitos lanzador
-				camera.UpdatePivote(posicionHuesitos, 5.0f, 1.5f);
-				break;
-			default: // Por si toma un valor inesperado
-				camera.PrimeraPersona(posicionPersonaje);
-				break;
-			}
-
 			//Leer teclas
 			uint8_t teclas = obtenerTeclas(window);
-			glm::vec3 direccion = camera.GetFront();
-			direccion.y = 0.0f;
-			direccion = glm::normalize(direccion);
-			glm::vec3 derecha = glm::normalize(glm::cross(direccion, glm::vec3(0.0f, 1.0f, 0.0f)));
+			const float yawLocal = camera.GetYaw();
 			//Servidor-------------------------------------------------------------------
 			if (esServidor) 
 			{
-				yawJugador1 = -camera.GetYaw() + 290.0f;
 				//Recibir mensajes
 				servidor.recibirMensajes();
 				//Actualizar jugadores
-				servidor.actualizar(deltaTime, teclas, direccion,derecha);
+				servidor.actualizar(deltaTime, teclas, yawLocal);
 				//Enviar posiciones
 				servidor.enviarPosiciones();
 				posicionJugador1 = glm::vec3(
@@ -554,24 +528,47 @@ int main()
 					servidor.getPlayer2Y(),
 					servidor.getPlayer2Z());
 				
-				yawJugador1 = -camera.GetYaw() + 290.0f;
+				yawJugador1 = servidor.getPlayer1Yaw();
 				yawJugador2 = servidor.getPlayer2Yaw();
 			}
 			else //Cliente---------------------------------------------------------------
 			{
-				float yawLocal = -camera.GetYaw() + 290.0f;
 				// Enviar teclas al servidor
 				cliente.enviarTeclas(teclas, yawLocal);
 				// Recibir posiciones
 				cliente.recibirPosiciones();
 				//Recibir posiciones
 				ServerMessage state = cliente.getGameState();
-				posicionJugador1 = glm::vec3(
-					state.player1X,state.player1Y,state.player1Z);
-				posicionJugador2 = glm::vec3(
-					state.player2X,state.player2Y,state.player2Z);
-				float yawJugador1 = state.player1Yaw;
-				float yawJugador2 = state.player2Yaw;
+				if (state.magic == NET_MAGIC) {
+					posicionJugador1 = glm::vec3(
+						state.player1X,state.player1Y,state.player1Z);
+					posicionJugador2 = glm::vec3(
+						state.player2X,state.player2Y,state.player2Z);
+					yawJugador1 = state.player1Yaw;
+					yawJugador2 = state.player2Yaw;
+				}
+			}
+
+			posicionPersonaje = esServidor ? posicionJugador1 : posicionJugador2;
+			//0 yoshi, 1 tercera persona
+			//3 pelota 2 huesitos lanzador 
+			switch (modoC)
+			{
+			case 0://Primera Persona
+				camera.PrimeraPersona(posicionPersonaje);
+				break;
+			case 1://Yoshi tercera persona
+				camera.UpdatePivote(posicionPersonaje, 5.0f, 1.5f);
+				break;
+			case 2: //Pelota
+				camera.UpdatePivote(pelotaPosicion, 5.0f, 1.5f);
+				break;
+			case 3: //Huesitos lanzador
+				camera.UpdatePivote(posicionHuesitos, 5.0f, 1.5f);
+				break;
+			default: // Por si toma un valor inesperado
+				camera.PrimeraPersona(posicionPersonaje);
+				break;
 			}
 
 			glm::mat4 projection = glm::perspective(camera.GetZoom(),
@@ -634,23 +631,26 @@ int main()
 
 
 			//Yoshi, personaje principal-----------------------------------------------------------
-			// Correr solo cuando se presiona una tecla de movimiento
-			bool moviendo = keys[GLFW_KEY_W] || keys[GLFW_KEY_A] || keys[GLFW_KEY_S] || keys[GLFW_KEY_D]
-				|| keys[GLFW_KEY_UP] || keys[GLFW_KEY_DOWN] || keys[GLFW_KEY_LEFT] || keys[GLFW_KEY_RIGHT];
-			GLfloat objetivoCorrer = moviendo ? 1.0f : 0.0f;
-			intensidadCorrer += (objetivoCorrer - intensidadCorrer) * glm::min(1.0f, 10.0f * deltaTime);
-			if (moviendo) fasePaso += deltaTime * 8.0f;
+			static glm::vec3 anterior[2] = { posicionJugador1, posicionJugador2 };
+			static float fase[2]{}, intensidad[2]{};
+			const glm::vec3 posiciones[2] = { posicionJugador1, posicionJugador2 };
+			float brazo[2];
+			for (int i = 0; i < 2; ++i) {
+				bool caminando = glm::distance(posiciones[i], anterior[i]) > 0.0001f;
+				anterior[i] = posiciones[i];
+				float objetivo = caminando ? 1.0f : 0.0f;
+				intensidad[i] += (objetivo - intensidad[i]) * glm::min(1.0f, 10.0f * deltaTime);
+				if (caminando) fase[i] += deltaTime * 8.0f;
+				brazo[i] = std::sin(fase[i]) * 25.0f * intensidad[i];
+			}
 
-			GLfloat rotacionBrazo = sin(fasePaso) * 25.0f * intensidadCorrer;
-			rotPierna = rotacionBrazo * 3.0f;
-			
 			glm::mat4 baseJugador(1.0f);
 			baseJugador = glm::translate(baseJugador, posicionJugador1 + glm::vec3(0.0f, 1.159f, 0.0f));
-			baseJugador = glm::rotate(baseJugador, glm::radians(yawJugador1), glm::vec3(0.0f, 1.0f, 0.0f));
+			baseJugador = glm::rotate(baseJugador, glm::radians(290.0f - yawJugador1), glm::vec3(0.0f, 1.0f, 0.0f));
 			glm::mat4 baseJugador2(1.0f);
 			baseJugador2 = glm::translate(baseJugador2, posicionJugador2 + glm::vec3(0.0f, 1.159f, 0.0f));
-			baseJugador2 = glm::rotate(baseJugador2, glm::radians(yawJugador2), glm::vec3(0.0f, 1.0f, 0.0f));
-			glm::mat4 modelManoYoshi(1.0f);
+			baseJugador2 = glm::rotate(baseJugador2, glm::radians(290.0f - yawJugador2), glm::vec3(0.0f, 1.0f, 0.0f));
+			glm::mat4 mano[2] = { glm::mat4(1.0f), glm::mat4(1.0f) };
 			glm::mat4 modelManoHuesitos(1.0f);
 			corredoresA.agregar(noCorrA);
 			corredoresB.agregar(noCorrB);
@@ -665,19 +665,19 @@ int main()
 			dibujarYoshi(
 				modelLoc, lightingShader,
 				partes, baseJugador,
-				rotacionBrazo, 0.0f,
-				rotacionBrazo, rotPierna,
-				modelManoYoshi, gorras
+				brazo[0], 0.0f,
+				brazo[0], brazo[0] * 3.0f,
+				mano[0], gorras
 			);
 			dibujarYoshi(
 				modelLoc, lightingShader,
 				partes, baseJugador2,
-				rotacionBrazo, 0.0f,
-				rotacionBrazo, rotPierna,
-				modelManoYoshi, gorras
+				brazo[1], 0.0f,
+				brazo[1], brazo[1] * 3.0f,
+				mano[1], gorras
 			);
 
-			dibujarBates(modelLoc, lightingShader, modelManoYoshi, noBate, bates);
+			dibujarBates(modelLoc, lightingShader, mano[esServidor ? 0 : 1], noBate, bates);
 
 			if (lanzar) {
 
@@ -697,6 +697,8 @@ int main()
 
 		}
 	}
+	if (esServidor) servidor.cerrarServidor();
+	else cliente.cerrarCliente();
 	glDeleteVertexArrays(1, &VAO);
 	glDeleteBuffers(1, &VBO);
 	// Terminate GLFW, clearing any resources allocated by GLFW.
@@ -744,15 +746,6 @@ void imprimirPosicion(glm::vec3 posiciones[], int size)
 void DoMovement()
 {
 	// Camera controls--------------------------------------------------------------
-
-	glm::vec3 direccion = camera.GetFront();
-	direccion.y = 0.0f;
-	direccion = glm::normalize(direccion);
-	glm::vec3 derecha = glm::normalize(glm::cross(direccion, glm::vec3(0.0f, 1.0f, 0.0f)));
-	GLfloat velocity = 5.0f * deltaTime;
-
-	moverPersonaje(direccion,derecha);
-
 
 	if(keys[GLFW_KEY_R])
 	{
@@ -890,23 +883,23 @@ void MouseCallback(GLFWwindow *window, double xPos, double yPos)
 	lastX = xPos;
 	lastY = yPos;
 
-	camera.ProcessMouseMovement(xOffset, yOffset, pelotaPosicion,true, modoC);
+	camera.ProcessMouseMovement(xOffset, yOffset, posicionPersonaje, true, modoC);
 }
 
 uint8_t obtenerTeclas(GLFWwindow* window) {
 
 	uint8_t keys = KEY_NONE;
 
-	if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+	if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
 		keys |= KEY_W;
 
-	if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+	if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
 		keys |= KEY_A;
 
-	if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+	if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
 		keys |= KEY_S;
 
-	if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+	if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
 		keys |= KEY_D;
 
 	return keys;

@@ -18,6 +18,7 @@ private:
     uint32_t sequence;
 
     uint8_t clientKeys;
+    uint32_t ultimaEntrada = 0;
 
     float player1X, player1Y, player1Z, player1Yaw;
     float player2X, player2Y, player2Z, player2Yaw;
@@ -33,7 +34,7 @@ public:
     void recibirMensajes();
 
     void actualizar(float deltaTime, uint8_t localKeys,
-        glm::vec3 direccion, glm::vec3 derecha);
+        float yawLocal);
 
     void enviarPosiciones();
 
