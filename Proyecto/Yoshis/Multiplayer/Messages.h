@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // Identificador de nuestros paquetes
-#define NET_MAGIC 0x594F5348
+#define NET_MAGIC 0x594F5332
 
 // Teclas del jugador
 enum PlayerKeys : uint8_t {
@@ -18,11 +18,18 @@ enum PlayerKeys : uint8_t {
 #pragma pack(push, 1)
 
 struct PuntoPelota { float x, y, z; };
+enum class Fase : uint8_t { EnMano, Pase, Batazo, Suelta };
+struct Acciones {
+    uint32_t cambioBate, turnoPase, intento, turnoIntento;
+    uint8_t carga; // 0..255, medida al soltar Enter.
+};
 struct EstadoPelota {
     PuntoPelota posicion;
-    uint32_t turno;
-    uint8_t jugador; // Dueño, o receptor durante el vuelo.
-    uint8_t enVuelo;
+    uint32_t turno, racha;
+    uint8_t jugador, activo;
+    Fase fase;
+    int8_t bate[2]; // Índice del bate equipado, -1 si la mano está libre.
+    PuntoPelota bates[4];
 };
 
 struct ClientMessage {
@@ -30,7 +37,7 @@ struct ClientMessage {
     uint32_t sequence;
     uint8_t keys;
     float yaw;
-    uint32_t solicitudPase;
+    Acciones solicitudPase;
 };
 
 // Servidor -> Cliente

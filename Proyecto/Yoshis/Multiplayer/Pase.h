@@ -3,44 +3,116 @@
 #include <algorithm>
 #include <cmath>
 
-// El turno identifica una recepción. Cero en una solicitud significa "sin pase".
 class Pase {
-    EstadoPelota estado{};
-    PuntoPelota salida{};
-    float tiempo = 0, duracion = 1;
+    EstadoPelota e{};
+    Acciones previas[2]{};
+    PuntoPelota inicio{}, velocidad{};
+    float tiempo = 0, duracion = 1, rapidez = 10, espera = 0;
 
-public:
-    Pase() { estado.turno = 1; estado.jugador = 1; }
-
-    const EstadoPelota& actual() const { return estado; }
-
-    void actualizar(float dt, PuntoPelota mano1, PuntoPelota mano2,
-                    uint32_t solicitud1, uint32_t solicitud2) {
-        PuntoPelota destino = estado.jugador == 1 ? mano1 : mano2;
-        if (!estado.enVuelo) {
-            estado.posicion = destino;
-            uint32_t solicitud = estado.jugador == 1 ? solicitud1 : solicitud2;
-            if (solicitud != estado.turno) return;
-
-            salida = destino;
-            estado.jugador = estado.jugador == 1 ? 2 : 1;
-            destino = estado.jugador == 1 ? mano1 : mano2;
-            float distancia = std::hypot(destino.x - salida.x, destino.z - salida.z);
-            duracion = std::clamp(distancia / 12.0f, 0.4f, 2.0f);
-            tiempo = 0;
-            estado.enVuelo = 1;
-        }
-        tiempo += dt;
-        if (tiempo >= duracion) {
-            estado.posicion = destino;
-            estado.enVuelo = 0;
-            if (++estado.turno == 0) ++estado.turno;
+    static float horizontal(PuntoPelota a, PuntoPelota b) {
+        return std::hypot(a.x-b.x, a.z-b.z);
+    }
+    void tomar(int i, PuntoPelota mano) {
+        e.jugador = static_cast<uint8_t>(i+1);
+        e.posicion = mano;
+        e.fase = Fase::EnMano;
+        ++e.turno;
+    }
+    void cambiarBate(int i, PuntoPelota pie) {
+        int equipado = e.bate[i];
+        if (equipado >= 0) {
+            e.bates[equipado] = {pie.x, 0.18f, pie.z};
+            e.bate[i] = -1;
             return;
         }
-        float t = tiempo / duracion;
-        float arco = 0.5f * 9.81f * duracion * duracion * t * (1.0f - t);
-        estado.posicion = {salida.x + (destino.x - salida.x) * t,
-                           salida.y + (destino.y - salida.y) * t + arco,
-                           salida.z + (destino.z - salida.z) * t};
+        float alcance = 2.0f;
+        for (int b = 0; b < 4; ++b) {
+            float d = horizontal(pie, e.bates[b]);
+            if (b != e.bate[1-i] && d <= alcance) {
+                e.bate[i] = static_cast<int8_t>(b);
+                alcance = d;
+            }
+        }
+    }
+    void caer() {
+        e.fase = Fase::Suelta;
+        e.posicion.y = 0.15f;
+        e.jugador = 0;
+        espera = 0.25f;
+    }
+public:
+    Pase() {
+        e.bate[0] = e.bate[1] = -1;
+        e.bates[0] = {-27.956f,1.7943f,-0.7471f};
+        e.bates[1] = {-28.303f,1.7943f,-7.1208f};
+        e.bates[2] = {-28.559f,1.7943f,-3.771f};
+        e.bates[3] = {-28.676f,1.7943f,-1.3227f};
+        tomar(0, {});
+    }
+    const EstadoPelota& actual() const { return e; }
+
+    void actualizar(float dt, const PuntoPelota pies[], const PuntoPelota manos[],
+                    const float yaw[], const Acciones acciones[], bool conectado,
+                    bool (*dentro)(float,float)) {
+        bool pulsado[2]{};
+        for (int i=0; i<(conectado ? 2 : 1); ++i) {
+            if (acciones[i].cambioBate != previas[i].cambioBate) cambiarBate(i, pies[i]);
+            pulsado[i] = acciones[i].intento != previas[i].intento &&
+                         acciones[i].turnoIntento == e.turno;
+            previas[i] = acciones[i];
+        }
+        bool habilitado = conectado && ((e.bate[0]>=0) != (e.bate[1]>=0));
+        if (habilitado != bool(e.activo)) {
+            e.activo = habilitado;
+            e.racha = 0;
+            ++e.turno;
+            if (e.fase == Fase::Pase || e.fase == Fase::Batazo) caer();
+        }
+        if (e.fase == Fase::Suelta) {
+            espera -= dt;
+            if (espera > 0) return;
+            float a = horizontal(pies[0],e.posicion), b = horizontal(pies[1],e.posicion);
+            int i = conectado && b<a ? 1 : 0;
+            if ((i==0 ? a : b) <= 1.4f) tomar(i, manos[i]);
+            return;
+        }
+        int i = e.jugador-1;
+        if (e.fase == Fase::EnMano) {
+            e.posicion = manos[i];
+            if (!habilitado || acciones[i].turnoPase != e.turno) return;
+            rapidez = 8.0f + 12.0f * acciones[i].carga / 255.0f;
+            inicio = e.posicion;
+            duracion = std::clamp(horizontal(inicio, manos[1-i]), 5.0f, 45.0f) / rapidez;
+            tiempo = 0;
+            e.jugador = static_cast<uint8_t>(2-i);
+            e.fase = Fase::Pase;
+            return;
+        }
+        if (e.fase == Fase::Batazo) {
+            float x=e.posicion.x+velocidad.x*dt, z=e.posicion.z+velocidad.z*dt;
+            if (dentro(x,z)) { e.posicion.x=x; e.posicion.z=z; }
+            else { velocidad.x=0; velocidad.z=0; }
+            e.posicion.y += velocidad.y*dt - 4.905f*dt*dt;
+            velocidad.y -= 9.81f*dt;
+            if (e.posicion.y <= 0.15f) caer();
+            return;
+        }
+        tiempo += dt;
+        float t = std::clamp(tiempo/duracion,0.0f,1.0f);
+        PuntoPelota meta = manos[i];
+        e.posicion = {inicio.x+(meta.x-inicio.x)*t,
+                      inicio.y+(meta.y-inicio.y)*t+6.0f*t*(1-t),
+                      inicio.z+(meta.z-inicio.z)*t};
+        if (pulsado[i] && t>=0.5f && std::hypot(horizontal(e.posicion,meta),e.posicion.y-meta.y)<=2.0f) {
+            if (e.bate[i]<0) { ++e.racha; tomar(i,meta); }
+            else {
+                float rad = yaw[i]*0.01745329252f;
+                velocidad = {rapidez*std::cos(rad),5.0f,rapidez*std::sin(rad)};
+                e.fase = Fase::Batazo;
+            }
+        } else if (tiempo >= duracion+0.18f) {
+            e.racha = 0;
+            caer();
+        }
     }
 };

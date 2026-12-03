@@ -103,7 +103,9 @@ const double limitFPS = 1.0 / FPS;
 //Sin implementar aun
 void rutLanzar();
 EstadoPelota pelotaRed{};
-uint32_t solicitudPase = 0;
+Acciones solicitudPase{};
+double inicioCarga = 0;
+uint32_t turnoCarga = 0;
 uint8_t obtenerTeclas(GLFWwindow* window);
 //---------------------------------------------------------------------------------------
 //Luces e iluminacion--------------------------------------------------------------------
@@ -249,7 +251,7 @@ GLfloat rotCabeza = 0.0f;
 float rotPel = 0.0f;
 #include "Bateo.h"
 //Bate Actual
-int noBate = -1;
+
 //Caminar
 GLfloat fasePaso = 0.0f;          // avanza solo mientras caminas
 GLfloat intensidadCorrer = 0.0f;  // 0 = quieto, 1 = corriendo (transición suave)
@@ -330,7 +332,7 @@ int main()
 		std::cout << "Escuchando en puerto: 3000\n";
 	}
 	else {
-		if (!cliente.conectarServidor("192.168.1.11", 3000)) {
+		if (!cliente.conectarServidor("192.168.100.51", 3000)) {
 			std::cout << "No se pudo conectar al servidor\n";
 			return -1;
 		}
@@ -552,6 +554,23 @@ int main()
 				}
 			}
 
+			if (turnoCarga != pelotaRed.turno) turnoCarga = 0;
+			const int local = esServidor ? 1 : 2;
+			std::string aviso;
+			if (!pelotaRed.activo) aviso = "Reto pausado: dos jugadores y un solo bate equipado (E)";
+			else if (pelotaRed.fase == Fase::Suelta) aviso = "Pelota suelta: acercate para recogerla";
+			else if (pelotaRed.fase == Fase::Batazo) aviso = "Batazo";
+			else if (pelotaRed.jugador != local) aviso = "Turno del otro jugador";
+			else if (pelotaRed.fase == Fase::Pase)
+				aviso = pelotaRed.bate[local-1]>=0 ? "Espacio para batear" : "Espacio para atrapar";
+			else if (turnoCarga) aviso = "Carga " + std::to_string(int(std::clamp((glfwGetTime()-inicioCarga)/1.5,0.0,1.0)*100)) + "%";
+			else aviso = "Manten Enter y suelta para lanzar";
+			aviso += " | Racha: " + std::to_string(pelotaRed.racha);
+			static std::string avisoAnterior;
+			if (aviso != avisoAnterior) {
+				glfwSetWindowTitle(window, aviso.c_str());
+				avisoAnterior = aviso;
+			}
 			pelotaPosicion = glm::vec3(pelotaRed.posicion.x, pelotaRed.posicion.y, pelotaRed.posicion.z);
 			posicionPersonaje = esServidor ? posicionJugador1 : posicionJugador2;
 			//0 yoshi, 1 tercera persona
@@ -681,11 +700,11 @@ int main()
 				mano[1], gorras
 			);
 
-			dibujarBates(modelLoc, lightingShader, mano[esServidor ? 0 : 1], noBate, bates);
+			if (pelotaRed.turno) dibujarBates(modelLoc, lightingShader, mano, pelotaRed, bates);
 
 			if (pelotaRed.turno != 0) {
 				glm::mat4 modeloPelota = glm::translate(glm::mat4(1.0f), pelotaPosicion);
-				modeloPelota = glm::scale(modeloPelota, glm::vec3(0.15f));
+				modeloPelota = glm::scale(modeloPelota, glm::vec3(2.0f));
 				glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(modeloPelota));
 				pelotaa.Draw(lightingShader);
 
@@ -794,8 +813,8 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mode
 		}
 	}
 
-	// Encender y apagar luz con SPACE---------------------------------------------------
-	if (key == GLFW_KEY_SPACE && action == GLFW_PRESS)
+	// Encender y apagar luz con L---------------------------------------------------
+	if (key == GLFW_KEY_L && action == GLFW_PRESS)
 	{
 		estadoLuces = (estadoLuces + 1) % 4;
 	}
@@ -829,9 +848,24 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mode
 	}
 	
 	//Zonas------------------------------------------------------------------------------
-	if (key == GLFW_KEY_ENTER && action == GLFW_PRESS &&
-		!pelotaRed.enVuelo && pelotaRed.jugador == (esServidor ? 1 : 2)) {
-		solicitudPase = pelotaRed.turno;
+	const int jugadorLocal = esServidor ? 1 : 2;
+	if (key == GLFW_KEY_ENTER && action == GLFW_PRESS && pelotaRed.activo &&
+		pelotaRed.fase == Fase::EnMano && pelotaRed.jugador == jugadorLocal) {
+		inicioCarga = glfwGetTime();
+		turnoCarga = pelotaRed.turno;
+	}
+	if (key == GLFW_KEY_ENTER && action == GLFW_RELEASE && turnoCarga) {
+		if (turnoCarga == pelotaRed.turno && pelotaRed.activo) {
+			solicitudPase.turnoPase = turnoCarga;
+			solicitudPase.carga = static_cast<uint8_t>(
+				std::clamp((glfwGetTime()-inicioCarga)/1.5, 0.0, 1.0)*255);
+		}
+		turnoCarga = 0;
+	}
+	if (key == GLFW_KEY_SPACE && action == GLFW_PRESS && pelotaRed.activo &&
+		pelotaRed.fase == Fase::Pase && pelotaRed.jugador == jugadorLocal) {
+		++solicitudPase.intento;
+		solicitudPase.turnoIntento = pelotaRed.turno;
 	}
 	// Mantener la acción de corredores disponible con J.
 	if (key == GLFW_KEY_J && action == GLFW_PRESS) {
@@ -846,30 +880,8 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mode
 		}
 	}
 	//Agarrar Bate-----------------------------------------------------------------------
-	if (keys[GLFW_KEY_E] && action == GLFW_PRESS)
-	{
-		//camera.ProcessKeyboard(UP, deltaTime);
-		if (noBate == -1)
-		{
-			int bateCercano = detectarBate(posicionPersonaje);
-
-			if (bateCercano != -1)
-			{
-				noBate = bateCercano;
-
-				printf("Agarraste el bate %d\n", noBate);
-			}
-		}
-		else {
-			soltarBate(noBate);
-		}
-	}
-	if (keys[GLFW_KEY_0] && action == GLFW_PRESS) 
-	{
-		estado = 0;
-		soltarBate(noBate);
-		noBate = -1;
-	}
+	if (key == GLFW_KEY_E && action == GLFW_PRESS) ++solicitudPase.cambioBate;
+	if (key == GLFW_KEY_0 && action == GLFW_PRESS) estado = 0;
 	//Animacion de Bateo
 	
 }

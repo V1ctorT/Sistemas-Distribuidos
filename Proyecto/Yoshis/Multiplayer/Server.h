@@ -25,7 +25,7 @@ private:
 
     float speed;
     Pase pase;
-    uint32_t solicitudCliente = 0;
+    Acciones solicitudCliente{};
 
 public:
 
@@ -36,7 +36,7 @@ public:
     void recibirMensajes();
 
     void actualizar(float deltaTime, uint8_t localKeys,
-        float yawLocal, uint32_t solicitudLocal);
+        float yawLocal, Acciones solicitudLocal);
     const EstadoPelota& getPelota() const { return pase.actual(); }
 
     void enviarPosiciones();

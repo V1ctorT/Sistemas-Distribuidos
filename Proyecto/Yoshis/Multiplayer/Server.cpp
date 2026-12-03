@@ -48,7 +48,7 @@ void Server::recibirMensajes() {
     }
 }
 
-void Server::actualizar(float deltaTime, uint8_t localKeys, float yawLocal, uint32_t solicitudLocal) {
+void Server::actualizar(float deltaTime, uint8_t localKeys, float yawLocal, Acciones solicitudLocal) {
     player1Yaw = yawLocal;
     auto mover = [&](float& x, float& z, uint8_t teclas, float yaw) {
         int avance = int(bool(teclas & KEY_W)) - int(bool(teclas & KEY_S));
@@ -72,9 +72,13 @@ void Server::actualizar(float deltaTime, uint8_t localKeys, float yawLocal, uint
         return {x + 0.65f * std::cos(a) - 0.45f * std::sin(a), y + 1.35f,
                 z + 0.65f * std::sin(a) + 0.45f * std::cos(a)};
     };
-    pase.actualizar(deltaTime, mano(player1X, player1Y, player1Z, player1Yaw),
-        mano(player2X, player2Y, player2Z, player2Yaw),
-        clientConnected ? solicitudLocal : 0, solicitudCliente);
+    PuntoPelota pies[] = {{player1X, player1Y, player1Z}, {player2X, player2Y, player2Z}};
+    PuntoPelota manos[] = {mano(player1X, player1Y, player1Z, player1Yaw),
+                           mano(player2X, player2Y, player2Z, player2Yaw)};
+    float yaw[] = {player1Yaw, player2Yaw};
+    Acciones acciones[] = {solicitudLocal, solicitudCliente};
+    pase.actualizar(deltaTime, pies, manos, yaw, acciones, clientConnected,
+        [](float x, float z) { return dentroEscenario(glm::vec2(x, z)); });
 }
 
 void Server::enviarPosiciones() {

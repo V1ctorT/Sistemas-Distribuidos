@@ -59,7 +59,7 @@ bool Client::conectarServidor(const char* ip, int puerto) {
     return true;
 }
 
-void Client::enviarTeclas(uint8_t keys, float yaw, uint32_t solicitudPase) {
+void Client::enviarTeclas(uint8_t keys, float yaw, Acciones solicitudPase) {
 
     ClientMessage message{};
 

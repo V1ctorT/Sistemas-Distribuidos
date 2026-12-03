@@ -163,6 +163,7 @@
     <ClInclude Include="Iluminacion.h" />
     <ClInclude Include="Limites.h" />
     <ClInclude Include="Messages.h" />
+    <ClInclude Include="Pase.h" />
     <ClInclude Include="Publico.h" />
     <ClInclude Include="Server.h" />
   </ItemGroup>
