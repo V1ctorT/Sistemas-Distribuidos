@@ -1,6 +1,6 @@
 #pragma once
 #include <winsock2.h>
-#include "Messages.h"
+#include "Pase.h"
 #include <glm/glm.hpp>
 
 
@@ -24,6 +24,8 @@ private:
     float player2X, player2Y, player2Z, player2Yaw;
 
     float speed;
+    Pase pase;
+    uint32_t solicitudCliente = 0;
 
 public:
 
@@ -34,7 +36,8 @@ public:
     void recibirMensajes();
 
     void actualizar(float deltaTime, uint8_t localKeys,
-        float yawLocal);
+        float yawLocal, uint32_t solicitudLocal);
+    const EstadoPelota& getPelota() const { return pase.actual(); }
 
     void enviarPosiciones();
 

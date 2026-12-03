@@ -44,10 +44,11 @@ void Server::recibirMensajes() {
         ultimaEntrada = entrada.sequence;
         clientKeys = entrada.keys;
         player2Yaw = entrada.yaw;
+        solicitudCliente = entrada.solicitudPase;
     }
 }
 
-void Server::actualizar(float deltaTime, uint8_t localKeys, float yawLocal) {
+void Server::actualizar(float deltaTime, uint8_t localKeys, float yawLocal, uint32_t solicitudLocal) {
     player1Yaw = yawLocal;
     auto mover = [&](float& x, float& z, uint8_t teclas, float yaw) {
         int avance = int(bool(teclas & KEY_W)) - int(bool(teclas & KEY_S));
@@ -65,12 +66,21 @@ void Server::actualizar(float deltaTime, uint8_t localKeys, float yawLocal) {
     };
     mover(player1X, player1Z, localKeys, player1Yaw);
     mover(player2X, player2Z, clientKeys, player2Yaw);
+
+    auto mano = [](float x, float y, float z, float yaw) -> PuntoPelota {
+        float a = glm::radians(yaw);
+        return {x + 0.65f * std::cos(a) - 0.45f * std::sin(a), y + 1.35f,
+                z + 0.65f * std::sin(a) + 0.45f * std::cos(a)};
+    };
+    pase.actualizar(deltaTime, mano(player1X, player1Y, player1Z, player1Yaw),
+        mano(player2X, player2Y, player2Z, player2Yaw),
+        clientConnected ? solicitudLocal : 0, solicitudCliente);
 }
 
 void Server::enviarPosiciones() {
     if (!clientConnected) return;
     ServerMessage estado{NET_MAGIC, ++sequence, player1X, player1Y, player1Z, player1Yaw,
-        player2X, player2Y, player2Z, player2Yaw};
+        player2X, player2Y, player2Z, player2Yaw, pase.actual()};
     sendto(serverSocket, reinterpret_cast<const char*>(&estado), sizeof(estado), 0,
         reinterpret_cast<const sockaddr*>(&clientAddress), sizeof(clientAddress));
 }

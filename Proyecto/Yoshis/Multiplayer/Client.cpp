@@ -59,7 +59,7 @@ bool Client::conectarServidor(const char* ip, int puerto) {
     return true;
 }
 
-void Client::enviarTeclas(uint8_t keys, float yaw) {
+void Client::enviarTeclas(uint8_t keys, float yaw, uint32_t solicitudPase) {
 
     ClientMessage message{};
 
@@ -67,6 +67,7 @@ void Client::enviarTeclas(uint8_t keys, float yaw) {
     message.sequence = ++sequence;
     message.keys = keys;
     message.yaw = yaw;
+    message.solicitudPase = solicitudPase;
     sendto(
         clientSocket,
         (char*)&message,

@@ -17,11 +17,20 @@ enum PlayerKeys : uint8_t {
 // Cliente -> Servidor
 #pragma pack(push, 1)
 
+struct PuntoPelota { float x, y, z; };
+struct EstadoPelota {
+    PuntoPelota posicion;
+    uint32_t turno;
+    uint8_t jugador; // Dueño, o receptor durante el vuelo.
+    uint8_t enVuelo;
+};
+
 struct ClientMessage {
     uint32_t magic;
     uint32_t sequence;
     uint8_t keys;
     float yaw;
+    uint32_t solicitudPase;
 };
 
 // Servidor -> Cliente
@@ -37,6 +46,7 @@ struct ServerMessage {
     float player2Y;
     float player2Z;
     float player2Yaw;
+    EstadoPelota pelota;
 };
 
 #pragma pack(pop)

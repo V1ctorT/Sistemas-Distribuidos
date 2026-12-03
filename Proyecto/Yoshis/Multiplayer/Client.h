@@ -20,7 +20,7 @@ public:
 
     bool conectarServidor(const char* ip, int puerto);
 
-    void enviarTeclas(uint8_t keys, float yaw);
+    void enviarTeclas(uint8_t keys, float yaw, uint32_t solicitudPase);
 
     void recibirPosiciones();
 

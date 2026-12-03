@@ -102,7 +102,8 @@ const double limitFPS = 1.0 / FPS;
 //Rutinas--------------------------------------------------------------------------------
 //Sin implementar aun
 void rutLanzar();
-bool lanzar = false;
+EstadoPelota pelotaRed{};
+uint32_t solicitudPase = 0;
 uint8_t obtenerTeclas(GLFWwindow* window);
 //---------------------------------------------------------------------------------------
 //Luces e iluminacion--------------------------------------------------------------------
@@ -394,7 +395,7 @@ int main()
 	Model bateMadera((char*)"Modelos/Bates/Madera/MaderaBate.obj");
 	Model bateHmmm((char*)"Modelos/Bates/bate/bateHmm.obj");
 	Bates bates = { &bateStel ,&bateAl ,&bateMadera ,&bateHmmm };
-	Model pelota((char*)"Modelos/Pelotas/pelota.obj");
+
 	//-----------------------------------------------------------------------------------
 	//Bloques de Publico-----------------------------------------------------------------
 	 // piso 1 (4.83f para el piso 2)
@@ -515,9 +516,10 @@ int main()
 				//Recibir mensajes
 				servidor.recibirMensajes();
 				//Actualizar jugadores
-				servidor.actualizar(deltaTime, teclas, yawLocal);
+				servidor.actualizar(deltaTime, teclas, yawLocal, solicitudPase);
 				//Enviar posiciones
 				servidor.enviarPosiciones();
+				pelotaRed = servidor.getPelota();
 				posicionJugador1 = glm::vec3(
 					servidor.getPlayer1X(),
 					servidor.getPlayer1Y(),
@@ -534,12 +536,13 @@ int main()
 			else //Cliente---------------------------------------------------------------
 			{
 				// Enviar teclas al servidor
-				cliente.enviarTeclas(teclas, yawLocal);
+				cliente.enviarTeclas(teclas, yawLocal, solicitudPase);
 				// Recibir posiciones
 				cliente.recibirPosiciones();
 				//Recibir posiciones
 				ServerMessage state = cliente.getGameState();
 				if (state.magic == NET_MAGIC) {
+					pelotaRed = state.pelota;
 					posicionJugador1 = glm::vec3(
 						state.player1X,state.player1Y,state.player1Z);
 					posicionJugador2 = glm::vec3(
@@ -549,6 +552,7 @@ int main()
 				}
 			}
 
+			pelotaPosicion = glm::vec3(pelotaRed.posicion.x, pelotaRed.posicion.y, pelotaRed.posicion.z);
 			posicionPersonaje = esServidor ? posicionJugador1 : posicionJugador2;
 			//0 yoshi, 1 tercera persona
 			//3 pelota 2 huesitos lanzador 
@@ -679,7 +683,11 @@ int main()
 
 			dibujarBates(modelLoc, lightingShader, mano[esServidor ? 0 : 1], noBate, bates);
 
-			if (lanzar) {
+			if (pelotaRed.turno != 0) {
+				glm::mat4 modeloPelota = glm::translate(glm::mat4(1.0f), pelotaPosicion);
+				modeloPelota = glm::scale(modeloPelota, glm::vec3(0.15f));
+				glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(modeloPelota));
+				pelotaa.Draw(lightingShader);
 
 			}
 
@@ -821,14 +829,12 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mode
 	}
 	
 	//Zonas------------------------------------------------------------------------------
-	if (keys[GLFW_KEY_ENTER] && action == GLFW_PRESS)
-	{
-		//Zona Para Lanzar
-		if (posicionPersonaje.x >= 11.47f && posicionPersonaje.x <= 15.94f
-			&& posicionPersonaje.z >= -15.758f && posicionPersonaje.z <= -11.374f)
-		{
-			lanzar = true;
-		}
+	if (key == GLFW_KEY_ENTER && action == GLFW_PRESS &&
+		!pelotaRed.enVuelo && pelotaRed.jugador == (esServidor ? 1 : 2)) {
+		solicitudPase = pelotaRed.turno;
+	}
+	// Mantener la acción de corredores disponible con J.
+	if (key == GLFW_KEY_J && action == GLFW_PRESS) {
 		corredor = dentroCorredores(
 			glm::vec2(posicionPersonaje.x,posicionPersonaje.z));
 		if (corredor == 1) {
