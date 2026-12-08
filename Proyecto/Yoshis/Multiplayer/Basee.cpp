@@ -11,8 +11,8 @@
 
 	///////////////////////////PROGRAMA SERVIDOR////////////////////////////////////////////
 	Comunicacion UDP
-		Direccion Servidor 192.168.10.1
-		Direccion Cliente 192.168.10.2-n
+		Direccion Servidor 192.168.10.1 192.168.100.51
+		Direccion Cliente 192.168.10.2-n 192.168.100.n
 
 	Creado por:
 	Guadalupe Isabela De la Fuente Flores (Iluminacion y Carga de Modelos)
