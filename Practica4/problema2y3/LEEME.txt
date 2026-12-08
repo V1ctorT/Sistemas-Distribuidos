@@ -1,0 +1,69 @@
+RPC | Centro de servicios
+Práctica 4 — Sistemas Distribuidos
+
+REQUISITOS
+Python 3 con Tkinter. No requiere pip ni paquetes externos.
+En Debian/Ubuntu, si falta Tkinter: sudo apt install python3-tk
+
+INICIO EN UNA COMPUTADORA
+1. Extrae todos los archivos del ZIP en una misma carpeta.
+2. Abre una terminal en esa carpeta y ejecuta:
+       python interfaz.py
+   En Linux, si es necesario, utiliza python3 en vez de python.
+3. En la pestaña Servidor local, pulsa Iniciar servidor local.
+4. Cuando la consola indique que escucha, comprueba conexión.
+   La IP cambia a 127.0.0.1; el puerto predeterminado es 3002.
+5. Usa las pestañas de transferencia o reservaciones.
+
+USO EN DOS O MÁS COMPUTADORAS
+En la computadora servidor:
+    python servidor_p2.py --puerto 3002
+En cada cliente:
+    python interfaz.py
+Escribe la IP LAN real del servidor y el puerto 3002. Comprueba conexión.
+Puede ser necesario permitir TCP 3002 en el firewall del servidor.
+No inicies otro servidor en los clientes. El servidor no tiene autenticación
+ni cifrado: utilízalo únicamente en una red de confianza, no lo expongas a Internet.
+
+TRANSFERENCIA V3
+Las carpetas cliente_archivos/ y servidor_archivos/ están junto a los .py.
+El panel izquierdo muestra cliente_archivos/ de la computadora cliente.
+El panel derecho muestra servidor_archivos/ de la computadora servidor, por RPC.
+1. Coloca tus archivos o carpetas en cliente_archivos/ o servidor_archivos/.
+2. Comprueba conexión y pulsa Actualizar si cambias archivos externamente.
+3. Doble clic abre una carpeta; Nivel anterior vuelve al directorio padre.
+4. Selecciona uno o varios archivos/carpetas (Ctrl o Shift).
+5. Subir copia la selección local a la carpeta abierta en el servidor.
+   Bajar copia la selección remota a la carpeta abierta en el cliente.
+6. Confirma la copia. Se conserva el nombre y la estructura interna.
+Los archivos con el mismo nombre pueden sobrescribirse; no se borran los
+originales. Se actualizan los paneles al finalizar. Los enlaces simbólicos
+no se incluyen en los listados. El registro muestra archivos, hilos y errores.
+
+ACTUALIZAR DESDE V2
+Sustituye interfaz.py, cliente_p2.py y servidor_p2.py con los de V3.
+Conserva tu vuelos.db actual y tus carpetas de archivos. No uses --reset.
+Reinicia el servidor y la interfaz. No hay cambios en los métodos RPC de vuelos.
+
+VUELOS
+Ver todos / Buscar: consulta por destino, horario y tipo.
+Selecciona un vuelo y escribe el pasajero para reservar.
+En Reservaciones, pulsa Actualizar para verlas; selecciona una para ver
+su detalle o cancelarla. El servidor asigna el asiento disponible.
+
+ARCHIVOS
+interfaz.py: interfaz gráfica Tkinter.
+cliente_p2.py: cliente de transferencia, conserva un hilo por subdirectorio;
+               registra excepciones de los hilos y limita espera de sockets.
+cliente_p3.py: cliente original de vuelos por consola; sigue disponible.
+servidor_p2.py: servidor original adaptado a los estados activa y confirmada;
+                se corrigió el cierre por Ctrl+C y la comprobación de rutas.
+vuelos.db: copia sin cambios de vuelos(3).db (18 vuelos, 24 reservaciones).
+
+La interfaz de vuelos usa XML-RPC; no accede directamente a SQLite.
+La interfaz de transferencia ejecuta cliente_p2.py y muestra su salida.
+No uses --reset si quieres conservar los datos de vuelos.db.
+
+V2: en 02 Reservación de vuelos, selecciona la subpestaña Reservaciones.
+Al comprobar la conexión se consultan ambas tablas automáticamente.
+Ver todas elimina el filtro de ID y muestra todas las reservas, incluidas las canceladas.

@@ -257,7 +257,7 @@ GLfloat fasePaso = 0.0f;          // avanza solo mientras caminas
 GLfloat intensidadCorrer = 0.0f;  // 0 = quieto, 1 = corriendo (transición suave)
 //---------------------------------------------------------------------------------------
 // Cliente-Servidor----------------------------------------------------------------------
-bool esServidor = true;
+bool esServidor = false;
 
 //---------------------------------------------------------------------------------------
 //Main Function--------------------------------------------------------------------------
@@ -692,9 +692,9 @@ int main()
 				brazo[0], brazo[0] * 3.0f,
 				mano[0], gorras
 			);
-			dibujarYoshi(
+			dibujarHuesitos(
 				modelLoc, lightingShader,
-				partes, baseJugador2,
+				huesitos, baseJugador2,
 				brazo[1], 0.0f,
 				brazo[1], brazo[1] * 3.0f,
 				mano[1], gorras
