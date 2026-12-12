@@ -129,6 +129,14 @@ def obtener_columnas(cursor, tabla):
     return [fila["name"] for fila in cursor.fetchall()]
 
 
+def obtener_llaves_primarias(cursor, tabla):
+    """Obtiene las columnas de la PK, en orden (también si es compuesta)."""
+    cursor.execute(f"PRAGMA table_info({validar_identificador(tabla)})")
+    campos = [fila for fila in cursor.fetchall() if fila["pk"] > 0]
+    campos.sort(key=lambda fila: fila["pk"])
+    return [fila["name"] for fila in campos]
+
+
 def validar_campos(campos, columnas):
     """
     Comprueba que los campos enviados por el cliente
@@ -326,36 +334,58 @@ def gestionar_sql(accion, datos):
 
         elif accion == "eliminar":
 
+            # Bloquea otras escrituras mientras se seleccionan y borran registros.
+            conexion.execute("BEGIN IMMEDIATE")
+
             tabla = obtener_tabla(cursor, datos["tabla"])
-
-            filtros = datos["filtros"]
-
+            filtros = datos.get("filtros", {})
             columnas = obtener_columnas(cursor, tabla)
 
             if not filtros:
-                raise ValueError(
-                    "Debes indicar filtros para evitar "
-                    "eliminar todos los registros"
-                )
+                raise ValueError("Debes indicar filtros para eliminar registros")
 
-            where, valores = construir_filtros(
-                filtros, columnas
+            where, valores = construir_filtros(filtros, columnas)
+            llaves = obtener_llaves_primarias(cursor, tabla)
+
+            if not llaves:
+                raise ValueError("La tabla no tiene llave primaria")
+
+            tabla_sql = validar_identificador(tabla)
+            llaves_sql = ", ".join(validar_identificador(c) for c in llaves)
+
+            # Buscar las llaves de los registros que coinciden con el filtro.
+            cursor.execute(
+                f"SELECT {llaves_sql} FROM {tabla_sql}{where}",
+                valores
             )
+            registros = [dict(fila) for fila in cursor.fetchall()]
 
-            consulta = (
-                f"DELETE FROM {validar_identificador(tabla)}{where}"
+            # SQLite permite NULL en ciertas PK de tablas ordinarias.
+            # No se pueden usar esos valores como identificadores únicos.
+            if any(registro[c] is None for registro in registros for c in llaves):
+                raise ValueError("Hay registros con una llave primaria nula")
+
+            # Borrar por llave primaria, incluso cuando es compuesta.
+            condiciones = " AND ".join(
+                f"{validar_identificador(c)} = ?" for c in llaves
             )
+            consulta = f"DELETE FROM {tabla_sql} WHERE {condiciones}"
 
-            cursor.execute(consulta, valores)
+            afectados = 0
+            for registro in registros:
+                cursor.execute(consulta, [registro[c] for c in llaves])
+                afectados += cursor.rowcount
 
-            afectados = cursor.rowcount
-
+            # SQLite elimina los registros relacionados con ON DELETE CASCADE.
             conexion.commit()
 
             return {
                 "status": "success",
-                "msg": "Operación de eliminación realizada",
-                "registros_eliminados": afectados
+                "msg": ("Operación de eliminación realizada" if afectados
+                        else "No se encontraron registros con esos filtros"),
+                "registros_eliminados": afectados,
+                "llaves_primarias": llaves,
+                "registros_identificados": registros
             }
 
         # ----------------------------------

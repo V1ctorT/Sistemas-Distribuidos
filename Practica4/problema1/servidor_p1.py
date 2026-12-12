@@ -1,19 +1,3 @@
-#!/usr/bin/env python3
-"""
-Práctica 4. RPC - Problema 1: Servidor RPC (calculadora).
-Sistemas Distribuidos - Prof. Carmen Lucia Bustillo Hernández.
-
-Expone por RPC la operación `calcular`, basada en el problema 2 de la
-práctica 3: el cliente pide el tipo de operación (suma, resta,
-multiplicación o división) y la serie de números; el servidor calcula
-y regresa el resultado.
-
-Uso:
-    python3 servidor_p1.py [--puerto 3001]
-
-El servidor escucha en 0.0.0.0 para que el cliente de la otra
-computadora pueda conectarse por el cable de red.
-"""
 
 import argparse
 import math

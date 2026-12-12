@@ -4,6 +4,9 @@ def setup_full_db():
     conn = sqlite3.connect('universidad.db')
     cursor = conn.cursor()
 
+    # Activar llaves foráneas
+    cursor.execute("PRAGMA foreign_keys = ON")
+
     # 1. Definición de Tablas (Estructura 4NF)
     cursor.executescript('''
         DROP TABLE IF EXISTS Alumnos_Minors;
@@ -44,7 +47,9 @@ def setup_full_db():
             Horas INTEGER,
             Nivel TEXT,
             Depto_ID TEXT,
-            FOREIGN KEY (Depto_ID) REFERENCES Departamentos(Depto_ID)
+            FOREIGN KEY (Depto_ID)
+                REFERENCES Departamentos(Depto_ID)
+                ON DELETE CASCADE
         );
 
         CREATE TABLE Secciones (
@@ -54,26 +59,34 @@ def setup_full_db():
             Semestre TEXT,
             Anio INTEGER,
             Profesor TEXT,
-            FOREIGN KEY (Curso_Num) REFERENCES Cursos(Curso_Num)
+            FOREIGN KEY (Curso_Num)
+                REFERENCES Cursos(Curso_Num)
+                ON DELETE CASCADE
         );
 
-        -- 4NF: Tabla independiente para Inscripciones y Grados
+        -- Tabla independiente para Inscripciones y Grados
         CREATE TABLE Inscripciones (
             ID_Grado TEXT PRIMARY KEY,
             SNum TEXT,
             ID_Seccion TEXT,
             Cal_Num INTEGER,
             Letra TEXT,
-            FOREIGN KEY (SNum) REFERENCES Alumnos(SNum),
-            FOREIGN KEY (ID_Seccion) REFERENCES Secciones(ID_Seccion)
+            FOREIGN KEY (SNum)
+                REFERENCES Alumnos(SNum)
+                ON DELETE CASCADE,
+            FOREIGN KEY (ID_Seccion)
+                REFERENCES Secciones(ID_Seccion)
+                ON DELETE CASCADE
         );
 
-        -- 4NF: Tabla independiente para Minors (Multivaluados)
+        -- Tabla independiente para Minors (Multivaluados)
         CREATE TABLE Alumnos_Minors (
             SNum TEXT,
             Depto_ID TEXT,
             PRIMARY KEY (SNum, Depto_ID),
-            FOREIGN KEY (SNum) REFERENCES Alumnos(SNum)
+            FOREIGN KEY (SNum)
+                REFERENCES Alumnos(SNum)
+                ON DELETE CASCADE
         );
     ''')
 
@@ -100,7 +113,11 @@ def setup_full_db():
         ('S1019','942739743','René','Ana María','Medina','2003-07-08','F','5to semestre','Retorno Hidalgo 828','San Virginia','Oaxaca','21284','INF'),
         ('S1020','694465568','Elena','Alfredo','Zedillo','1995-06-03','F','7mo semestre','Andador Tayikistán 789','Vieja India','Chihuahua','87694','CNY')
     ]
-    cursor.executemany('INSERT INTO Alumnos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', alumnos_data)
+
+    cursor.executemany(
+        'INSERT INTO Alumnos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        alumnos_data
+    )
 
     # 3. Departamentos
     depto_data = [
@@ -114,9 +131,13 @@ def setup_full_db():
         ('ING','Ingeniería Industrial','Edificio 2 Of 100','555-0101','Ingeniería'),
         ('CSH','Ciencias Sociales','Edificio 6 Of 200','555-0102','Sociales')
     ]
-    cursor.executemany('INSERT INTO Departamentos VALUES (?,?,?,?,?)', depto_data)
 
-    # 4. Cursos y Secciones (Simplificado para el mapeo)
+    cursor.executemany(
+        'INSERT INTO Departamentos VALUES (?,?,?,?,?)',
+        depto_data
+    )
+
+    # 4. Cursos y Secciones
     cursos = [
         ('EDU-201','Diseño Material','Planeación materiales',4,'Licenciatura','EDU'),
         ('ING-301','Bases de Datos','SQL y Relacional',4,'Posgrado','INF'),
@@ -129,7 +150,11 @@ def setup_full_db():
         ('ADM-301','Finanzas','Análisis financiero',4,'Doctorado','ADM'),
         ('ART-201','Teoría Arquitectura','Historia',4,'Licenciatura','ART')
     ]
-    cursor.executemany('INSERT INTO Cursos VALUES (?,?,?,?,?,?)', cursos)
+
+    cursor.executemany(
+        'INSERT INTO Cursos VALUES (?,?,?,?,?,?)',
+        cursos
+    )
 
     secciones = [
         ('SEC21','EDU-201',1,'Otoño',2023,'Diana Romero'),
@@ -144,34 +169,73 @@ def setup_full_db():
         ('SEC18','ART-201',1,'Otoño',2023,'Estela Calvillo'),
         ('SEC7','ADM-101',2,'Otoño',2024,'Claudio Puente')
     ]
-    cursor.executemany('INSERT INTO Secciones VALUES (?,?,?,?,?,?)', secciones)
 
-    # 5. Inscripciones (Mapeo de calificaciones del archivo)
+    cursor.executemany(
+        'INSERT INTO Secciones VALUES (?,?,?,?,?,?)',
+        secciones
+    )
+
+    # 5. Inscripciones (Mapeo de calificaciones)
     inscripciones = [
-        ('G120','S1001','SEC21',61,'D'), ('G10','S1002','SEC4',98,'A'),
-        ('G17','S1003','SEC23',60,'D'), ('G68','S1004','SEC5',95,'A'),
-        ('G121','S1005','SEC20',69,'D'), ('G14','S1006','SEC14',60,'D'),
-        ('G110','S1007','SEC21',96,'A'), ('G179','S1008','SEC6',78,'C'),
-        ('G192','S1009','SEC14',98,'A'), ('G69','S1010','SEC26',67,'D'),
-        ('G101','S1011','SEC21',70,'C'), ('G132','S1012','SEC14',70,'C'),
-        ('G130','S1013','SEC10',64,'D'), ('G40','S1014','SEC14',70,'C'),
-        ('G33', 'S1016','SEC18',73,'C'), ('G115','S1017','SEC21',79,'C'),
-        ('G89', 'S1018','SEC6',60,'D'), ('G59', 'S1019','SEC7',76,'C'),
-        ('G85', 'S1020','SEC7',82, 'B')
+        ('G120','S1001','SEC21',61,'D'),
+        ('G10','S1002','SEC4',98,'A'),
+        ('G17','S1003','SEC23',60,'D'),
+        ('G68','S1004','SEC5',95,'A'),
+        ('G121','S1005','SEC20',69,'D'),
+        ('G14','S1006','SEC14',60,'D'),
+        ('G110','S1007','SEC21',96,'A'),
+        ('G179','S1008','SEC6',78,'C'),
+        ('G192','S1009','SEC14',98,'A'),
+        ('G69','S1010','SEC26',67,'D'),
+        ('G101','S1011','SEC21',70,'C'),
+        ('G132','S1012','SEC14',70,'C'),
+        ('G130','S1013','SEC10',64,'D'),
+        ('G40','S1014','SEC14',70,'C'),
+        ('G33','S1016','SEC18',73,'C'),
+        ('G115','S1017','SEC21',79,'C'),
+        ('G89','S1018','SEC6',60,'D'),
+        ('G59','S1019','SEC7',76,'C'),
+        ('G85','S1020','SEC7',82,'B')
     ]
-    cursor.executemany('INSERT INTO Inscripciones VALUES (?,?,?,?,?)', inscripciones)
 
-    # 6. Minors (Extracción de columnas MinorDept_1, 2, 3)
+    cursor.executemany(
+        'INSERT INTO Inscripciones VALUES (?,?,?,?,?)',
+        inscripciones
+    )
+
+    # 6. Minors
     minors = [
-        ('S1006','EDU'), ('S1007','COM'), ('S1010','SAL'),
-        ('S1013','INF'), ('S1014','COM'), ('S1014','ING'),
-        ('S1018','MAT'), ('S1018','CSH')
+        ('S1006','EDU'),
+        ('S1007','COM'),
+        ('S1010','SAL'),
+        ('S1013','INF'),
+        ('S1014','COM'),
+        ('S1014','ING'),
+        ('S1018','MAT'),
+        ('S1018','CSH')
     ]
-    cursor.executemany('INSERT INTO Alumnos_Minors VALUES (?,?)', minors)
 
+    cursor.executemany(
+        'INSERT INTO Alumnos_Minors VALUES (?,?)',
+        minors
+    )
+
+    # Verificar integridad referencial
+    cursor.execute("PRAGMA foreign_key_check")
+    errores = cursor.fetchall()
+
+    if errores:
+        conn.rollback()
+        conn.close()
+        raise Exception(f"Errores de integridad: {errores}")
+
+    # Guardar cambios
     conn.commit()
     conn.close()
+
     print("Base de datos 'universidad.db' creada con éxito en 4NF.")
+    print("ON DELETE CASCADE habilitado correctamente.")
+
 
 if __name__ == "__main__":
     setup_full_db()

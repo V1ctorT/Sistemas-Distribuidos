@@ -257,7 +257,7 @@ GLfloat fasePaso = 0.0f;          // avanza solo mientras caminas
 GLfloat intensidadCorrer = 0.0f;  // 0 = quieto, 1 = corriendo (transición suave)
 //---------------------------------------------------------------------------------------
 // Cliente-Servidor----------------------------------------------------------------------
-bool esServidor = false;
+bool esServidor = true;
 
 //---------------------------------------------------------------------------------------
 //Main Function--------------------------------------------------------------------------
@@ -332,7 +332,7 @@ int main()
 		std::cout << "Escuchando en puerto: 3000\n";
 	}
 	else {
-		if (!cliente.conectarServidor("192.168.100.51", 3000)) {
+		if (!cliente.conectarServidor("192.168.42.185", 3000)) {
 			std::cout << "No se pudo conectar al servidor\n";
 			return -1;
 		}

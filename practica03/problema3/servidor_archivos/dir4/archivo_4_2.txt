@@ -1,0 +1,5 @@
+=== Archivo 2 del Directorio 4 ===
+Practica 3 - Sistemas Distribuidos (UNAM)
+Ruta en servidor: dir4/archivo_4_2.txt
+Contenido de prueba para transferencia cliente-servidor mediante sockets.
+Linea de verificacion #42

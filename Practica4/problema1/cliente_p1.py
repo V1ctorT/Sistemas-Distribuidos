@@ -12,7 +12,7 @@ import argparse
 import sys
 from xmlrpc.client import ServerProxy
 
-IP_DEFECTO = "10.112.206.111"
+IP_DEFECTO = "192.168.42.185"
 PUERTO_DEFECTO = 3001
 
 
